@@ -34,8 +34,8 @@ Assim, uma assinatura *inválida* (documento adulterado) nunca é confundida com
 Testado com **Python 3.12** (deve funcionar em 3.9+).
 
 ```bash
-git clone <URL-DO-REPOSITORIO>
-cd <pasta-do-repositorio>
+git clone https://github.com/yRicke/assinatura-digital-pdf.git
+cd assinatura-digital-pdf
 
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -162,6 +162,12 @@ exemplos/       PDFs de teste, certificado público de exemplo, PDFs assinados e
 docs/           roteiro da apresentação
 ```
 
+## Roteiro de gravação e entrega
+
+O [roteiro do vídeo](docs/ROTEIRO_APRESENTACAO.md) contém a divisão sugerida entre os três integrantes,
+os comandos da demonstração e os trechos de código a apresentar. O grupo publica o vídeo no YouTube
+como **Não listado**. Um integrante envia o link do vídeo e o link deste repositório na atividade.
+
 ## Testes
 
 ```bash
@@ -191,5 +197,3 @@ A chave privada do certificado de exemplo **não** foi publicada; gere o seu com
 * Sem carimbo do tempo (TSA): o horário da assinatura é declarado pelo assinante.
 * Perfil `adbe.pkcs7.detached` (suficiente para Adobe e demais leitores), não PAdES-LTV.
 * Não suporta PDFs criptografados. Assinaturas RSA; a leitura aceita também ECDSA/RSA-PSS.
-#   a s s i n a t u r a - d i g i t a l - p d f  
- 
