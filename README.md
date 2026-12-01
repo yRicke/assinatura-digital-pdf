@@ -191,3 +191,5 @@ A chave privada do certificado de exemplo **não** foi publicada; gere o seu com
 * Sem carimbo do tempo (TSA): o horário da assinatura é declarado pelo assinante.
 * Perfil `adbe.pkcs7.detached` (suficiente para Adobe e demais leitores), não PAdES-LTV.
 * Não suporta PDFs criptografados. Assinaturas RSA; a leitura aceita também ECDSA/RSA-PSS.
+#   a s s i n a t u r a - d i g i t a l - p d f  
+ 
