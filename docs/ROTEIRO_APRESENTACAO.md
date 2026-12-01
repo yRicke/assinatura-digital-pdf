@@ -1,138 +1,68 @@
-# Roteiro da apresentação prática
+# Roteiro de gravação — assinatura digital de PDFs
 
-O professor exige que **os 3 integrantes participem e dominem a implementação**. Sugestão de
-divisão: cada um conduz uma parte da demonstração **e** responde sobre o código daquela parte.
+O vídeo tem três blocos: contextualização e geração do certificado, assinatura e verificação externa, e validação com teste de integridade. Cada integrante apresenta seu bloco e abre os arquivos de código correspondentes. A divisão abaixo é uma sugestão para o trio registrado no README.
 
-| Quem | Parte | Arquivos que deve saber explicar |
-|------|-------|----------------------------------|
-| Luiz Eduardo | Passos 1–2: certificado e assinatura | `certs.py`, `signer.py`, `pdfio.py` |
-| Henrique | Passos 3–4: Adobe + validação | `validator.py`, `cms.py`, `der.py` |
-| Marcus | Passos 5–7: adulteração, confiança e teoria | `tamper.py`, `trust.py`, explicação final |
+| Integrante | O que apresentar | Código para mostrar |
+| --- | --- | --- |
+| Luiz Eduardo | Objetivo, bibliotecas, geração de um certificado novo e exportação | [`certs.py`](../pdfsign/certs.py) |
+| Henrique | Assinatura do PDF, estrutura da assinatura e painel do Adobe Acrobat Reader | [`signer.py`](../pdfsign/signer.py), [`pdfio.py`](../pdfsign/pdfio.py) |
+| Marcus | Validação, dados e confiança do certificado, edição do PDF e nova verificação | [`validator.py`](../pdfsign/validator.py), [`cms.py`](../pdfsign/cms.py), [`trust.py`](../pdfsign/trust.py) e [`tamper.py`](../pdfsign/tamper.py) |
 
-> Troquem as divisões como preferirem — o importante é todos terem lido TODO o código.
-> Façam o ensaio completo antes, **inclusive abrindo o PDF no Adobe Acrobat Reader** (veja o final).
+## Antes de gravar
 
-## Preparação (antes de começar)
+1. Em um clone limpo, siga a [instalação do README](../README.md#instalação). Execute os comandos abaixo na raiz do repositório, na ordem indicada. Eles funcionam em PowerShell e Bash.
+2. Abra o editor de código e o Adobe Acrobat Reader. Aumente a fonte do terminal para que o resultado da validação fique legível na gravação.
+3. Faça um ensaio completo. Se o terminal já tiver uma demonstração anterior, use outro nome em `--arquivo` e ajuste o caminho do `.p12` no comando de assinatura.
 
-```bash
-source .venv/bin/activate
-rm -rf certificados confiaveis          # começa do zero
+## 1. Contextualizar e gerar o certificado — Luiz Eduardo
+
+Apresente a aplicação de linha de comando em Python. A biblioteca `cryptography` gera chaves RSA e certificados X.509 e realiza as operações criptográficas. A `pikepdf` lê a estrutura do PDF. A assinatura permite verificar a integridade dos dados e a relação da assinatura com a chave pública exibida no certificado.
+
+```powershell
+python -m pdfsign gerar-cert --nome "Equipe Seguranca N3" --org "UniRV" --pais BR --estado GO --cidade "Rio Verde" --bits 2048 --dias 365 --arquivo gravacao
 ```
 
-## Passo 1 — Gerar um novo certificado (obrigatório nº 29)
+Mostre o titular, o emissor e a validade escolhida. Neste exemplo, o próprio titular assina o seu certificado. O X.509 associa a chave pública às informações do titular e da validade. Em `gerar_certificado`, mostre a criação da chave RSA e a montagem do certificado. Em `exportar`, mostre onde são gravados o certificado público (`.pem` e `.cer`) e a identidade privada protegida por senha (`.p12`). Digite a senha no prompt oculto.
 
-```bash
-python -m pdfsign gerar-cert --nome "Luiz Eduardo" --org "Faculdade X" --estado GO \
-    --cidade "Rio Verde" --email luiz@exemplo.com --bits 2048 --dias 365 --saida certificados
+## 2. Assinar o PDF e abrir no Acrobat — Henrique
+
+```powershell
+python -m pdfsign assinar exemplos/contrato_exemplo.pdf --cert certificados/gravacao.p12 --motivo "Demonstracao do trabalho" --visivel --posicao "36,90,260,70" -o certificados/gravacao_assinado.pdf
 ```
 
-**Mostrar/explicar:** chave RSA de 2048 bits; titular e validade; `Emissor == Titular` (autoassinado);
-o `.p12` é a chave privada protegida por senha, o `.pem/.cer` é só o certificado público.
+Em `assinar_pdf`, mostre como a atualização incremental preserva os bytes do PDF original. A entrada `/ByteRange` delimita os trechos usados para calcular o SHA-256. A chave privada assina os atributos CMS que contêm o resumo. O bloco CMS, com a assinatura e o X.509, fica incorporado em `/Contents`. O campo reservado para o CMS fica fora dos trechos cobertos.
 
-## Passo 2 — Assinar um PDF (nº 30)
+Abra `certificados/gravacao_assinado.pdf` no Acrobat, acesse o painel **Assinaturas** e mostre a assinatura e as propriedades do certificado. Se o Acrobat exibir um aviso de identidade desconhecida, explique que o certificado da demonstração é autoassinado e a confiança depende da configuração do verificador.
 
-```bash
-python -m pdfsign assinar exemplos/contrato_exemplo.pdf --cert certificados/luiz_eduardo.p12 \
-    --motivo "Concordo com os termos" --visivel
+## 3. Validar na aplicação e demonstrar a alteração — Marcus
+
+```powershell
+python -m pdfsign validar certificados/gravacao_assinado.pdf
 ```
 
-**Mostrar:** o tamanho passou de ~2 KB para ~36 KB (original preservado + revisão anexada) e a
-`ByteRange`. **Explicar:** o espaço reservado de 16 KB para o CMS é preenchido depois de calcular o hash.
+Mostre **VÁLIDA**, **ÍNTEGRO** e **AUTOASSINADO**. Exiba titular, emissor, número de série e período de validade do certificado. Em `validator.py`, mostre `_validar_uma`. Em `cms.py`, mostre `verify_signer` recalculando o resumo dos bytes cobertos, comparando com o `messageDigest` e verificando o CMS com a chave pública. Em `trust.py`, a função `avaliar` consulta as âncoras de confiança.
 
-## Passo 3 — Abrir em ferramenta externa (nº 31)
+### Alteração de conteúdo após a assinatura
 
-Abrir `exemplos/contrato_exemplo_assinado.pdf` no **Adobe Acrobat Reader** → painel *Assinaturas*.
-Mostrar o assinante, o certificado e o aviso de "identidade desconhecida" (porque é autoassinado).
-
-## Passo 4 — Validar com a própria aplicação (nº 32)
-
-```bash
-python -m pdfsign validar exemplos/contrato_exemplo_assinado.pdf
+```powershell
+python -m pdfsign adulterar certificados/gravacao_assinado.pdf --modo incremental -o certificados/gravacao_revisao.pdf
+python -m pdfsign validar certificados/gravacao_revisao.pdf
 ```
 
-**Mostrar** os três blocos: `[1]` hash calculado = hash assinado → VÁLIDA; `[2]` ÍNTEGRO; `[3]`
-AUTOASSINADO (não confiável) — **e os dados do certificado**.
+Mostre a tarja vermelha adicionada à primeira página. A assinatura criptográfica continua **VÁLIDA** para a revisão assinada. A aplicação exibe **INTEGRIDADE COMPROMETIDA** e identifica a alteração de conteúdo na revisão posterior. Abra `_revisao_incremental` em `tamper.py` e `_analisar_revisao_posterior` em `validator.py`.
 
-## Passo 5 — Modificar o PDF após assinar (nº 33) e ver a detecção (nº 34)
+### Confirmação adicional — alteração dos bytes assinados
 
-```bash
-# (a) alteração de conteúdo dentro da área assinada
-python -m pdfsign adulterar exemplos/contrato_exemplo_assinado.pdf --modo bytes -o /tmp/alterado.pdf
-python -m pdfsign validar /tmp/alterado.pdf
+```powershell
+python -m pdfsign adulterar certificados/gravacao_assinado.pdf --modo bytes -o certificados/gravacao_bytes.pdf
+python -m pdfsign validar certificados/gravacao_bytes.pdf
 ```
-Resultado esperado: **hashes DIFERENTES → assinatura INVÁLIDA**.
 
-```bash
-# (b) alteração "salva por cima" (nova revisão do arquivo)
-python -m pdfsign adulterar exemplos/contrato_exemplo_assinado.pdf --modo incremental -o /tmp/alterado2.pdf
-python -m pdfsign validar /tmp/alterado2.pdf
-```
-Resultado esperado: assinatura criptograficamente VÁLIDA (os bytes assinados não mudaram), mas
-**INTEGRIDADE COMPROMETIDA** — lista que a `/Contents` da página mudou e surgiu um novo fluxo de conteúdo.
+Agora o hash recalculado diverge do `messageDigest` e a aplicação informa assinatura **INVÁLIDA**. Use o arquivo assinado original como entrada para cada teste.
 
-Opcional: editar o PDF assinado num editor qualquer (ou com um editor de texto) e validar.
+## Publicação e entrega
 
-## Passo 6 — Assinatura inválida ≠ certificado não confiável
-
-```bash
-python -m pdfsign validar exemplos/contrato_exemplo_assinado.pdf --confiar certificados/luiz_eduardo.pem
-```
-O bloco `[3]` passa de AUTOASSINADO para **CONFIÁVEL** sem mudar `[1]`. Conclusão: confiança e
-validade são perguntas diferentes. (Opcional: `gerar-cert --ac` + `--emissor` para mostrar
-"sem cadeia de confiança reconhecida".)
-
-## Passo 7 — Explicar o papel de cada elemento (nº 35)
-
-* **Função hash (SHA-256):** resume o documento em 32 bytes. Qualquer mudança de 1 bit produz um hash
-  totalmente diferente. Dá **integridade**. Assinar o hash é mais barato do que assinar o arquivo todo.
-* **Chave privada:** só o assinante a possui. É usada para **assinar** o hash (RSA). Dá **autenticidade
-  e não-repúdio**: só quem tem a chave privada consegue produzir aquela assinatura.
-* **Chave pública:** qualquer um pode ter. Serve para **verificar** a assinatura — se confere, foi
-  produzida pela chave privada correspondente e sobre aquele hash.
-* **Certificado X.509:** documento que **vincula a chave pública a uma identidade** (nome, validade,
-  uso da chave) e é assinado por um emissor. Sem ele, a chave pública seria apenas um número anônimo.
-* **Autoassinado × cadeia de confiança:** em um certificado autoassinado o titular atesta a si mesmo;
-  só é confiável se você decidir confiar. Numa PKI real, uma Autoridade Certificadora que você já confia
-  assina o certificado (cadeia leaf → AC → raiz).
-
-Fluxo: `PDF → SHA-256 → assina com chave privada → CMS (assinatura + certificado) embutido no PDF`.
-Validação: `recalcular hash → comparar → verificar assinatura com a chave pública do certificado → avaliar confiança`.
-
-## Perguntas prováveis (e onde está a resposta no código)
-
-**Por que o `/Contents` fica fora da `ByteRange`?** A assinatura não pode assinar a si mesma. O hash cobre
-tudo, exceto o valor hexadecimal onde a assinatura será gravada. → `signer.py` (passo 3/4).
-
-**O que é a atualização incremental e por que preserva o original?** Os bytes originais não são
-reescritos; objetos novos e uma nova xref são anexados ao final. → `pdfio.anexar_revisao`.
-
-**O que é assinado de fato: o documento ou o hash?** O CMS tem `signedAttrs` (tipo, data, `messageDigest`
-= hash do documento); a assinatura RSA é calculada sobre esses atributos. A validação confere as duas
-coisas: hash do documento = `messageDigest` **e** assinatura sobre `signedAttrs`. → `cms.verify_signer`.
-
-**Como vocês detectam alteração depois da assinatura se o hash ainda confere?** Comparam os bytes até o
-fim da área assinada com o arquivo completo: se há bytes extras, abrem as duas versões e comparam objeto a
-objeto (ignorando apenas campos de assinatura/formulário). → `validator._analisar_revisao_posterior`.
-
-**Por que o Adobe/aplicação diz "não confiável" se a assinatura é válida?** Porque o certificado é
-autoassinado e não está no repositório de confiança. → `trust.avaliar`.
-
-**Por que RSA ≥ 2048?** Chaves menores são consideradas fracas; o código recusa. → `certs.gerar_certificado`.
-
-**Onde a chave privada fica guardada?** Num `.p12` cifrado por senha; nunca em claro nem no repositório
-(`.gitignore`). → `certs.exportar`.
-
-**E se alguém trocar a assinatura por outra de outro certificado?** A nova assinatura não conferiria
-com o hash do documento (ou seria de outro assinante, com outro certificado). Há teste para isso
-(`test_troca_do_certificado_invalida`).
-
-**Limitações?** Sem LCR/OCSP, sem carimbo do tempo, sem ICP-Brasil (ver README).
-
-## Checklist final
-
-- [ ] O repositório GitHub está **público** e contém: código, README, integrantes, PDFs de exemplo,
-      certificado público de exemplo, `requirements.txt`.
-- [ ] Nenhum `.p12`, `.key` ou senha foi enviado (`git ls-files | grep -E "p12|key"` deve ser vazio).
-- [ ] Ensaiaram a demonstração do zero, em um clone limpo do repositório.
-- [ ] Testaram o PDF assinado no **Adobe Acrobat Reader** (computador usado na apresentação).
-- [ ] Todos leram e entendem todos os arquivos de `pdfsign/`.
+- Confiram se todos os três integrantes aparecem, apresentam sua parte e mostram o código correspondente.
+- Publiquem o vídeo no YouTube com visibilidade **Não listado**. Testem o link em uma janela anônima.
+- Confiram os nomes do trio no README e se o repositório público contém código, dependências, PDFs de teste e certificado público de exemplo. Mantenham os arquivos `.p12` e as senhas fora do GitHub.
+- Apenas um integrante entrega a atividade. Inclua o link do vídeo e o link do repositório público.
